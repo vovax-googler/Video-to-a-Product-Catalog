@@ -1,0 +1,786 @@
+<!--
+ Copyright 2025 Google LLC
+
+ Licensed under the Apache License, Version 2.0 (the "License");
+ you may not use this file except in compliance with the License.
+ You may obtain a copy of the License at
+
+     http://www.apache.org/licenses/LICENSE-2.0
+
+ Unless required by applicable law or agreed to in writing, software
+ distributed under the License is distributed on an "AS IS" BASIS,
+ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ See the License for the specific language governing permissions and
+ limitations under the License.
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Video Product Analyzer</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0f0f0f;
+      color: #e0e0e0;
+      min-height: 100vh;
+    }
+
+    .header {
+      background: #1a1a2e;
+      border-bottom: 1px solid #2a2a4a;
+      padding: 16px 32px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .header h1 {
+      font-size: 20px;
+      font-weight: 600;
+      color: #fff;
+    }
+
+    .header .badge {
+      background: #6c5ce7;
+      color: #fff;
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 12px;
+      font-weight: 500;
+    }
+
+    /* Upload Section */
+    .upload-section {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: calc(100vh - 60px);
+      padding: 40px;
+    }
+
+    .upload-card {
+      background: #1a1a2e;
+      border: 2px dashed #3a3a5a;
+      border-radius: 16px;
+      padding: 60px 80px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.3s;
+      max-width: 600px;
+      width: 100%;
+    }
+
+    .upload-card:hover { border-color: #6c5ce7; background: #1e1e36; }
+    .upload-card.dragover { border-color: #6c5ce7; background: #22224a; }
+
+    .upload-icon {
+      font-size: 48px;
+      margin-bottom: 16px;
+      display: block;
+    }
+
+    .upload-card h2 { font-size: 22px; margin-bottom: 8px; color: #fff; }
+    .upload-card p { color: #888; font-size: 14px; margin-bottom: 20px; }
+
+    .upload-controls {
+      display: flex;
+      gap: 16px;
+      justify-content: center;
+      align-items: center;
+      margin-top: 20px;
+    }
+
+    .upload-controls label { font-size: 13px; color: #aaa; }
+
+    .upload-controls input[type="number"] {
+      width: 60px;
+      padding: 6px 8px;
+      background: #2a2a4a;
+      border: 1px solid #3a3a5a;
+      border-radius: 6px;
+      color: #fff;
+      font-size: 13px;
+      text-align: center;
+    }
+
+    .btn {
+      padding: 10px 24px;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-primary {
+      background: #6c5ce7;
+      color: #fff;
+    }
+
+    .btn-primary:hover { background: #5a4bd6; }
+    .btn-primary:disabled { background: #3a3a5a; cursor: not-allowed; }
+
+    #file-input { display: none; }
+
+    .file-name {
+      font-size: 13px;
+      color: #6c5ce7;
+      margin-top: 8px;
+      min-height: 20px;
+    }
+
+    /* Loading */
+    .loading-section {
+      display: none;
+      justify-content: center;
+      align-items: center;
+      min-height: calc(100vh - 60px);
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .spinner {
+      width: 48px;
+      height: 48px;
+      border: 4px solid #2a2a4a;
+      border-top-color: #6c5ce7;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .loading-text { font-size: 16px; color: #aaa; }
+    .loading-sub { font-size: 13px; color: #666; }
+
+    /* Results Section */
+    .results-section {
+      display: none;
+      padding: 24px 32px;
+    }
+
+    .main-layout {
+      display: grid;
+      grid-template-columns: 1fr 320px;
+      gap: 24px;
+      margin-bottom: 24px;
+    }
+
+    /* Video Player */
+    .video-container {
+      background: #000;
+      border-radius: 12px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .video-container video {
+      width: 100%;
+      display: block;
+      max-height: 500px;
+    }
+
+    .current-product-overlay {
+      position: absolute;
+      bottom: 60px;
+      left: 16px;
+      background: rgba(0,0,0,0.75);
+      backdrop-filter: blur(8px);
+      padding: 8px 14px;
+      border-radius: 8px;
+      display: none;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .current-product-overlay img {
+      width: 36px;
+      height: 36px;
+      border-radius: 6px;
+      object-fit: cover;
+    }
+
+    .current-product-overlay .name {
+      font-size: 13px;
+      font-weight: 500;
+      color: #fff;
+    }
+
+    .current-product-overlay .conf {
+      font-size: 11px;
+      color: #aaa;
+    }
+
+    /* Products Sidebar */
+    .sidebar {
+      background: #1a1a2e;
+      border-radius: 12px;
+      padding: 16px;
+      overflow-y: auto;
+      max-height: 540px;
+    }
+
+    .sidebar h3 {
+      font-size: 14px;
+      color: #888;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 12px;
+    }
+
+    .product-card {
+      display: flex;
+      gap: 10px;
+      padding: 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.2s;
+      margin-bottom: 6px;
+      align-items: center;
+    }
+
+    .product-card:hover { background: #2a2a4a; }
+    .product-card.active { background: #2a2a5a; border: 1px solid #6c5ce7; }
+
+    .product-card img {
+      width: 48px;
+      height: 48px;
+      border-radius: 8px;
+      object-fit: cover;
+      flex-shrink: 0;
+    }
+
+    .product-card .info { min-width: 0; }
+
+    .product-card .name {
+      font-size: 13px;
+      font-weight: 500;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .product-card .meta {
+      font-size: 11px;
+      color: #888;
+      margin-top: 2px;
+    }
+
+    .product-card .time-badge {
+      font-size: 10px;
+      background: #2a2a4a;
+      color: #6c5ce7;
+      padding: 2px 6px;
+      border-radius: 4px;
+      margin-top: 4px;
+      display: inline-block;
+    }
+
+    /* Timeline */
+    .timeline-section {
+      background: #1a1a2e;
+      border-radius: 12px;
+      padding: 20px 24px;
+    }
+
+    .timeline-section h3 {
+      font-size: 14px;
+      color: #888;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 16px;
+    }
+
+    .timeline-row {
+      display: flex;
+      align-items: center;
+      margin-bottom: 8px;
+      gap: 10px;
+    }
+
+    .timeline-label {
+      width: 150px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .timeline-label img {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      object-fit: cover;
+    }
+
+    .timeline-label .name {
+      font-size: 12px;
+      color: #ccc;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .timeline-bar-container {
+      flex: 1;
+      height: 28px;
+      background: #0f0f0f;
+      border-radius: 6px;
+      position: relative;
+      cursor: pointer;
+    }
+
+    .timeline-segment {
+      position: absolute;
+      height: 100%;
+      border-radius: 4px;
+      opacity: 0.85;
+      transition: opacity 0.2s;
+      cursor: pointer;
+    }
+
+    .timeline-segment:hover { opacity: 1; }
+
+    .timeline-time-axis {
+      display: flex;
+      margin-left: 160px;
+      margin-top: 6px;
+      position: relative;
+    }
+
+    .timeline-tick {
+      position: absolute;
+      font-size: 10px;
+      color: #555;
+      transform: translateX(-50%);
+    }
+
+    /* Playhead */
+    .timeline-playhead {
+      position: absolute;
+      top: 0;
+      width: 2px;
+      height: 100%;
+      background: #fff;
+      z-index: 10;
+      pointer-events: none;
+      transition: left 0.1s linear;
+    }
+
+    /* Colors */
+    .color-0 { background: #6c5ce7; }
+    .color-1 { background: #00cec9; }
+    .color-2 { background: #fd79a8; }
+    .color-3 { background: #fdcb6e; }
+    .color-4 { background: #55efc4; }
+    .color-5 { background: #e17055; }
+    .color-6 { background: #74b9ff; }
+    .color-7 { background: #a29bfe; }
+    .color-8 { background: #ff7675; }
+    .color-9 { background: #dfe6e9; }
+    .color-undefined { background: #636e72; }
+
+    .product-card.undefined { opacity: 0.6; }
+    .product-card.undefined .name { color: #888; font-style: italic; }
+
+    .undefined-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 8px;
+      background: #636e72;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+
+    .undefined-icon-sm {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      background: #636e72;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+    }
+
+    /* Stats bar */
+    .stats-bar {
+      display: flex;
+      gap: 24px;
+      margin-bottom: 20px;
+    }
+
+    .stat {
+      background: #1a1a2e;
+      border-radius: 10px;
+      padding: 14px 20px;
+      min-width: 140px;
+    }
+
+    .stat .label { font-size: 11px; color: #888; text-transform: uppercase; letter-spacing: 0.5px; }
+    .stat .value { font-size: 22px; font-weight: 600; color: #fff; margin-top: 4px; }
+
+    /* New product toast */
+    .new-badge {
+      display: inline-block;
+      background: #00b894;
+      color: #fff;
+      font-size: 9px;
+      padding: 1px 5px;
+      border-radius: 3px;
+      margin-left: 4px;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>Video Product Analyzer</h1>
+    <span class="badge">AI-Powered</span>
+  </div>
+
+  <!-- Upload -->
+  <div class="upload-section" id="upload-section">
+    <div class="upload-card" id="upload-card">
+      <span class="upload-icon">&#127916;</span>
+      <h2>Drop your video here</h2>
+      <p>or click to browse. Supported formats: MP4, MOV, AVI, WebM</p>
+      <div class="file-name" id="file-name"></div>
+      <div class="upload-controls">
+        <label>Interval (sec): <input type="number" id="interval" value="30" min="1"></label>
+        <button class="btn btn-primary" id="analyze-btn" disabled>Analyze Video</button>
+      </div>
+      <input type="file" id="file-input" accept="video/*">
+    </div>
+  </div>
+
+  <!-- Loading -->
+  <div class="loading-section" id="loading-section">
+    <div class="spinner"></div>
+    <div class="loading-text">Analyzing video...</div>
+    <div class="loading-sub" id="loading-detail">Extracting frames and searching products</div>
+  </div>
+
+  <!-- Results -->
+  <div class="results-section" id="results-section">
+    <div class="stats-bar" id="stats-bar"></div>
+    <div class="main-layout">
+      <div class="video-container">
+        <video id="video-player" controls></video>
+        <div class="current-product-overlay" id="current-overlay">
+          <img id="overlay-img" src="">
+          <div>
+            <div class="name" id="overlay-name"></div>
+            <div class="conf" id="overlay-conf"></div>
+          </div>
+        </div>
+      </div>
+      <div class="sidebar">
+        <h3>Products Detected</h3>
+        <div id="product-list"></div>
+      </div>
+    </div>
+    <div class="timeline-section">
+      <h3>Product Timeline</h3>
+      <div id="timeline"></div>
+      <div class="timeline-time-axis" id="time-axis"></div>
+    </div>
+  </div>
+
+  <script>
+    const uploadCard = document.getElementById('upload-card');
+    const fileInput = document.getElementById('file-input');
+    const fileNameEl = document.getElementById('file-name');
+    const analyzeBtn = document.getElementById('analyze-btn');
+    const intervalInput = document.getElementById('interval');
+
+    let selectedFile = null;
+    let analysisData = null;
+    let productCatalog = {};
+    let uniqueProducts = [];
+    let productColors = {};
+
+    // Drag & drop
+    uploadCard.addEventListener('click', () => fileInput.click());
+    uploadCard.addEventListener('dragover', e => { e.preventDefault(); uploadCard.classList.add('dragover'); });
+    uploadCard.addEventListener('dragleave', () => uploadCard.classList.remove('dragover'));
+    uploadCard.addEventListener('drop', e => {
+      e.preventDefault();
+      uploadCard.classList.remove('dragover');
+      if (e.dataTransfer.files[0]) setFile(e.dataTransfer.files[0]);
+    });
+    fileInput.addEventListener('change', () => { if (fileInput.files[0]) setFile(fileInput.files[0]); });
+
+    function setFile(file) {
+      selectedFile = file;
+      fileNameEl.textContent = file.name + ' (' + (file.size / 1024 / 1024).toFixed(1) + ' MB)';
+      analyzeBtn.disabled = false;
+    }
+
+    // Fetch product catalog for images
+    async function loadCatalog() {
+      try {
+        const res = await fetch('/api/products');
+        const data = await res.json();
+        data.products.forEach(p => { productCatalog[p.handle] = p; });
+      } catch(e) { console.warn('Could not load product catalog', e); }
+    }
+    loadCatalog();
+
+    function getProductImage(handle) {
+      const p = productCatalog[handle];
+      if (p && p.images && p.images.length > 0) return p.images[0].src;
+      return '';
+    }
+
+    // Analyze
+    analyzeBtn.addEventListener('click', async () => {
+      if (!selectedFile) return;
+
+      document.getElementById('upload-section').style.display = 'none';
+      document.getElementById('loading-section').style.display = 'flex';
+
+      const formData = new FormData();
+      formData.append('video', selectedFile);
+      formData.append('interval', intervalInput.value);
+      formData.append('top_k', '5');
+
+      try {
+        const res = await fetch('/analyze-video', { method: 'POST', body: formData });
+        const data = await res.json();
+        if (data.error) throw new Error(data.error);
+        analysisData = data;
+        showResults();
+      } catch (e) {
+        alert('Analysis failed: ' + e.message);
+        document.getElementById('loading-section').style.display = 'none';
+        document.getElementById('upload-section').style.display = 'flex';
+      }
+    });
+
+    function showResults() {
+      document.getElementById('loading-section').style.display = 'none';
+      document.getElementById('results-section').style.display = 'block';
+
+      const timeline = analysisData.analysis.timeline;
+      const interval = analysisData.extraction.interval_seconds;
+      const totalFrames = analysisData.extraction.frame_count;
+      const lastTime = timeline[timeline.length - 1].video_time_seconds + interval;
+
+      // Setup video
+      const video = document.getElementById('video-player');
+      video.src = URL.createObjectURL(selectedFile);
+
+      // Find unique products (in order of first appearance)
+      uniqueProducts = [];
+      const seen = new Set();
+      timeline.forEach(t => {
+        if (!seen.has(t.product_handle)) {
+          seen.add(t.product_handle);
+          uniqueProducts.push({
+            handle: t.product_handle,
+            title: t.product_title,
+            price: t.price,
+            firstSeen: t.video_time,
+            firstSeenSeconds: t.video_time_seconds,
+            distance: t.distance
+          });
+        }
+      });
+
+      // Assign colors
+      uniqueProducts.forEach((p, i) => {
+        productColors[p.handle] = p.handle === 'undefined' ? 'color-undefined' : 'color-' + (i % 10);
+      });
+
+      // Stats
+      document.getElementById('stats-bar').innerHTML =
+        stat('Frames', totalFrames) +
+        stat('Products', uniqueProducts.length) +
+        stat('Duration', formatTime(lastTime)) +
+        stat('Interval', interval + 's');
+
+      // Product list sidebar
+      renderProductList();
+
+      // Timeline
+      renderTimeline(timeline, lastTime, interval);
+
+      // Overlay sync
+      video.addEventListener('timeupdate', () => updateOverlay(video, timeline, interval));
+    }
+
+    function stat(label, value) {
+      return '<div class="stat"><div class="label">' + label + '</div><div class="value">' + value + '</div></div>';
+    }
+
+    function formatTime(sec) {
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = sec % 60;
+      if (h > 0) return h + ':' + String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+      return m + ':' + String(s).padStart(2,'0');
+    }
+
+    function renderProductList() {
+      const container = document.getElementById('product-list');
+      container.innerHTML = uniqueProducts.map((p, i) => {
+        const isUndefined = p.handle === 'undefined';
+        const img = isUndefined ? '' : getProductImage(p.handle);
+        const imgTag = isUndefined
+          ? '<div class="undefined-icon">?</div>'
+          : (img ? '<img src="' + img + '">' : '<div style="width:48px;height:48px;border-radius:8px;background:#2a2a4a" class="' + productColors[p.handle] + '"></div>');
+        const priceText = isUndefined ? 'No match' : '$' + p.price;
+        const cardClass = 'product-card' + (isUndefined ? ' undefined' : '');
+        return '<div class="' + cardClass + '" data-handle="' + p.handle + '" data-time="' + p.firstSeenSeconds + '" onclick="seekTo(' + p.firstSeenSeconds + ')">' +
+          imgTag +
+          '<div class="info">' +
+            '<div class="name">' + p.title + '</div>' +
+            '<div class="meta">' + priceText + '</div>' +
+            '<div class="time-badge">First: ' + p.firstSeen + '</div>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+    }
+
+    function renderTimeline(timeline, totalDuration, interval) {
+      const container = document.getElementById('timeline');
+      container.innerHTML = '';
+
+      // Build segments per product
+      const productSegments = {};
+      uniqueProducts.forEach(p => { productSegments[p.handle] = []; });
+
+      timeline.forEach(t => {
+        productSegments[t.product_handle].push({
+          start: t.video_time_seconds,
+          end: t.video_time_seconds + interval,
+          distance: t.distance
+        });
+      });
+
+      // Render rows
+      uniqueProducts.forEach(p => {
+        const row = document.createElement('div');
+        row.className = 'timeline-row';
+
+        const isUndefined = p.handle === 'undefined';
+        const img = isUndefined ? '' : getProductImage(p.handle);
+        const imgTag = isUndefined
+          ? '<div class="undefined-icon-sm">?</div>'
+          : (img ? '<img src="' + img + '">' : '');
+
+        row.innerHTML =
+          '<div class="timeline-label">' +
+            imgTag +
+            '<span class="name">' + p.title + '</span>' +
+          '</div>';
+
+        const barContainer = document.createElement('div');
+        barContainer.className = 'timeline-bar-container';
+
+        // Playhead
+        const playhead = document.createElement('div');
+        playhead.className = 'timeline-playhead';
+        playhead.style.left = '0%';
+        barContainer.appendChild(playhead);
+
+        // Segments
+        productSegments[p.handle].forEach(seg => {
+          const segEl = document.createElement('div');
+          segEl.className = 'timeline-segment ' + productColors[p.handle];
+          segEl.style.left = (seg.start / totalDuration * 100) + '%';
+          segEl.style.width = (interval / totalDuration * 100) + '%';
+          segEl.title = p.title + ' @ ' + formatTime(seg.start) + ' (dist: ' + seg.distance.toFixed(3) + ')';
+          segEl.addEventListener('click', () => seekTo(seg.start));
+          barContainer.appendChild(segEl);
+        });
+
+        // Click on empty area to seek
+        barContainer.addEventListener('click', (e) => {
+          if (e.target === barContainer) {
+            const rect = barContainer.getBoundingClientRect();
+            const pct = (e.clientX - rect.left) / rect.width;
+            seekTo(Math.floor(pct * totalDuration));
+          }
+        });
+
+        row.appendChild(barContainer);
+        container.appendChild(row);
+      });
+
+      // Time axis
+      const axisEl = document.getElementById('time-axis');
+      axisEl.innerHTML = '';
+      const tickCount = Math.min(10, Math.floor(totalDuration / 30));
+      const tickInterval = totalDuration / tickCount;
+      for (let i = 0; i <= tickCount; i++) {
+        const t = Math.round(i * tickInterval);
+        const tick = document.createElement('span');
+        tick.className = 'timeline-tick';
+        tick.style.left = (i / tickCount * 100) + '%';
+        tick.textContent = formatTime(t);
+        axisEl.appendChild(tick);
+      }
+
+      // Store ref for playhead updates
+      window._timelineBars = container.querySelectorAll('.timeline-bar-container');
+      window._totalDuration = totalDuration;
+    }
+
+    function seekTo(seconds) {
+      const video = document.getElementById('video-player');
+      video.currentTime = seconds;
+      video.play();
+    }
+
+    function updateOverlay(video, timeline, interval) {
+      const currentTime = video.currentTime;
+
+      // Find which frame we're in
+      let currentEntry = null;
+      for (let i = timeline.length - 1; i >= 0; i--) {
+        if (currentTime >= timeline[i].video_time_seconds) {
+          currentEntry = timeline[i];
+          break;
+        }
+      }
+
+      // Update overlay
+      const overlay = document.getElementById('current-overlay');
+      if (currentEntry) {
+        const img = getProductImage(currentEntry.product_handle);
+        if (img) document.getElementById('overlay-img').src = img;
+        document.getElementById('overlay-name').textContent = currentEntry.product_title;
+        document.getElementById('overlay-conf').textContent =
+          'Distance: ' + currentEntry.distance.toFixed(3) + ' | $' + currentEntry.price;
+        overlay.style.display = 'flex';
+
+        // Highlight product card
+        document.querySelectorAll('.product-card').forEach(c => c.classList.remove('active'));
+        const card = document.querySelector('.product-card[data-handle="' + currentEntry.product_handle + '"]');
+        if (card) { card.classList.add('active'); card.scrollIntoView({block: 'nearest'}); }
+      }
+
+      // Update playheads
+      if (window._timelineBars && window._totalDuration) {
+        const pct = (currentTime / window._totalDuration * 100);
+        window._timelineBars.forEach(bar => {
+          const ph = bar.querySelector('.timeline-playhead');
+          if (ph) ph.style.left = pct + '%';
+        });
+      }
+    }
+  </script>
+</body>
+</html>
